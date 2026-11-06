@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS Architect | NEXUS Apps</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/manifest.json">
+<style>body{margin:0;background:#030508;color:#fff;font-family:monospace} #root{min-height:100vh} #err{display:none;padding:12px;color:#ff0080;font:12px monospace;white-space:pre-wrap}</style>
+
+<script>window.addEventListener("error", function(e){ var m=e.message||"Script error."; var el=document.getElementById("err"); if(el){ el.style.display="block"; el.textContent="Error: "+m; } });</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+<div id="err"></div>
+<script type="text/plain" id="user-code">const {useState, useEffect, useRef, useMemo, useCallback} = React;
+
+const NEXUSArchitect = () => {
+const canvasRef = useRef(null);
+const [nodes, setNodes] = useState([
+{ id: 1, x: 150, y: 150, type: 'processor', label: 'CPU', load: 0 },
+{ id: 2, x: 400, y: 150, type: 'database', label: 'DB', load: 0 },
+{ id: 3, x: 275, y: 350, type: 'network', label: 'API', load: 0 }
+]);
+const [edges, setEdges] = useState([
+{ from: 1, to: 3 },
+{ from: 2, to: 3 },
+{ from: 3, to: 1 }
+]);
+const [selectedNode, setSelectedNode] = useState(null);
+const [dragging, setDragging] = useState(null);
+const [time, setTime] = useState(0);
+const [simulationRunning, setSimulationRunning] = useState(false);
+const [complexity, setComplexity] = useState('medium');
+const [showMetrics, setShowMetrics] = useState(true);
+
+// Simulation loop
+useEffect(() => {
+if (!simulationRunning) return;
+const interval = setInterval(() => {
+setTime(t => t + 1);
+setNodes(prevNodes =>
+prevNodes.map(node => {
+let newLoad = Math.sin(time * 0.05 + node.id) * 0.5 + 0.5;
+if (complexity === 'high') {
+newLoad += Math.random() * 0.3;
+newLoad = Math.min(newLoad, 1);
+}
+return { ...node, load: newLoad };
+})
+);
+}, 50);
+return () => clearInterval(interval);
+}, [simulationRunning, time, complexity]);
+
+// Canvas rendering
+useEffect(() => {
+const canvas = canvasRef.current;
+if (!canvas) return;
+const ctx = canvas.getContext('2d');
+const rect = canvas.getBoundingClientRect();
+canvas.width = rect.width;
+canvas.height = rect.height;
+
+// Background with grid
+ctx.fillStyle = '#0a0e27';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.strokeStyle = 'rgba(96, 239, 255, 0.1)';
+ctx.lineWidth = 1;
+for (let i = 0; i < canvas.width; i += 40) {
+  ctx.beginPath();
+  ctx.moveTo(i, 0);
+  ctx.lineTo(i, canvas.height);
+  ctx.stroke();
+}
+for (let i = 0; i < canvas.height; i += 40) {
+  ctx.beginPath();
+  ctx.moveTo(0, i);
+  ctx.lineTo(canvas.width, i);
+  ctx.stroke();
+}
+
+// Draw edges with animated flow
+edges.forEach((edge, idx) => {
+  const fromNode = nodes.find(n => n.id === edge.from);
+  const toNode = nodes.find(n => n.id === edge.to);
+  if (!fromNode || !toNode) return;
+
+  const angle = Math.atan2(toNode.y - fromNode.y, toNode.x - fromNode.x);
+  const x1 = fromNode.x + Math.cos(angle) * 35;
+  const y1 = fromNode.y + Math.sin(angle) * 35;
+  const x2 = toNode.x - Math.cos(angle) * 35;
+  const y2 = toNode.y - Math.sin(angle) * 35;
+
+  ctx.strokeStyle = `rgba(96, 239, 255, 0.4)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  // Animated data packets
+  if (simulationRunning) {
+    for (let i = 0; i < 3; i++) {
+      const offset = ((time * 2 + i * 15) % 100) / 100;
+      const px = x1 + (x2 - x1) * offset;
+      const py = y1 + (y2 - y1) * offset;
+      ctx.fillStyle = '#00ff87';
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Arrow
+  ctx.fillStyle = '#60efff';
+  const arrowSize = 10;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - arrowSize * Math.cos(angle - Math.PI / 6), y2 - arrowSize * Math.sin(angle - Math.PI / 6));
+  ctx.lineTo(x2 - arrowSize * Math.cos(angle + Math.PI / 6), y2 - arrowSize * Math.sin(angle + Math.PI / 6));
+  ctx.fill();
+});
+
+// Draw nodes
+nodes.forEach(node => {
+  const isSelected = selectedNode?.id === node.id;
+  
+  // Glow effect
+  if (isSelected) {
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 25;
+  } else {
+    ctx.shadowColor = node.type === 'processor' ? '#00ff87' : node.type === 'database' ? '#ffcc00' : '#60efff';
+    ctx.shadowBlur = 12 + node.load * 8;
+  }
+
+  // Node background
+  ctx.fillStyle = node.type === 'processor' ? '#1a3d2e' : node.type === 'database' ? '#3d3d1a' : '#1a2d3d';
+  ctx.fillRect(node.x - 40, node.y - 30, 80, 60);
+
+  ctx.shadowColor = 'transparent';
+
+  // Node border with load indicator
+  const borderColor = node.type === 'processor' ? '#00ff87' : node.type === 'database' ? '#ffcc00' : '#60efff';
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = isSelected ? 3 : 2;
+  ctx.strokeRect(node.x - 40, node.y - 30, 80, 60);
+
+  // Load bar
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.fillRect(node.x - 38, node.y + 25, 76, 4);
+  ctx.fillStyle = borderColor;
+  ctx.fillRect(node.x - 38, node.y + 25, 76 * node.load, 4);
+
+  // Label
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 12px "Space Mono"';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(node.label, node.x, node.y - 8);
+
+  // Load percentage
+  ctx.font = '10px "Space Mono"';
+  ctx.fillStyle = borderColor;
+  ctx.fillText(`${Math.round(node.load * 100)}%`, node.x, node.y + 12);
+});
+
+ctx.shadowColor = 'transparent';
+
+}, [nodes, edges, selectedNode, simulationRunning, time]);
+
+const handleCanvasClick = (e) => {
+const rect = canvasRef.current.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+
+const clicked = nodes.find(node => 
+  Math.abs(node.x - x) < 45 && Math.abs(node.y - y) < 35
+);
+
+setSelectedNode(clicked || null);
+if (clicked) {
+  setDragging(clicked.id);
+}
+
+};
+
+const handleMouseMove = (e) => {
+if (!dragging) return;
+const rect = canvasRef.current.getBoundingClientRect();
+const x = e.clientX - rect.left;
+const y = e.clientY - rect.top;
+
+setNodes(nodes.map(n => 
+  n.id === dragging 
+    ? { ...n, x: Math.max(50, Math.min(x, rect.width - 50)), y: Math.max(40, Math.min(y, rect.height - 40)) }
+    : n
+));
+
+};
+
+const handleMouseUp = () => setDragging(null);
+
+const addNode = (type) => {
+const newId = Math.max(...nodes.map(n => n.id), 0) + 1;
+const labels = { processor: 'CPU', database: 'DB', network: 'API' };
+setNodes([...nodes, {
+id: newId,
+x: Math.random() * 300 + 100,
+y: Math.random() * 300 + 100,
+type,
+label: `${labels[type]}${newId}`,
+load: 0
+}]);
+};
+
+const deleteSelected = () => {
+if (!selectedNode) return;
+setNodes(nodes.filter(n => n.id !== selectedNode.id));
+setEdges(edges.filter(e => e.from !== selectedNode.id && e.to !== selectedNode.id));
+setSelectedNode(null);
+};
+
+const resetSystem = () => {
+setNodes(nodes.map(n => ({ ...n, load: 0 })));
+setTime(0);
+};
+
+return (
+<div style={{
+background: 'linear-gradient(135deg, #0a0e27 0%, #1a0f2e 100%)',
+minHeight: '100vh',
+color: '#fff',
+fontFamily: '"Space Mono", monospace',
+padding: '20px',
+overflow: 'hidden'
+}}>
+{/* Header */}
+<div style={{
+marginBottom: '20px',
+borderBottom: '2px solid #00ff87',
+paddingBottom: '15px'
+}}>
+<h1 style={{
+fontSize: '28px',
+margin: '0 0 10px 0',
+background: 'linear-gradient(90deg, #00ff87, #60efff, #ff0080)',
+WebkitBackgroundClip: 'text',
+WebkitTextFillColor: 'transparent',
+letterSpacing: '2px'
+}}>
+⚡ NEXUS ARCHITECT
+</h1>
+<p style={{ margin: '5px 0 0 0', fontSize: '12px', color: '#60efff', opacity: 0.8 }}>
+Real-time Systems Design & Visualization
+</p>
+</div>
+
+  <div style={{ display: 'flex', gap: '20px', height: 'calc(100vh - 120px)' }}>
+    {/* Canvas */}
+    <div style={{
+      flex: 1,
+      border: '2px solid #60efff',
+      borderRadius: '8px',
+      overflow: 'hidden',
+      boxShadow: '0 0 30px rgba(96, 239, 255, 0.2)'
+    }}>
+      <canvas
+        ref={canvasRef}
+        onMouseDown={handleCanvasClick}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        style={{ display: 'block', width: '100%', height: '100%', cursor: dragging ? 'grabbing' : 'crosshair' }}
+      />
+    </div>
+
+    {/* Control Panel */}
+    <div style={{
+      width: '280px',
+      background: 'rgba(0, 0, 0, 0.6)',
+      border: '2px solid #ff0080',
+      borderRadius: '8px',
+      padding: '20px',
+      overflowY: 'auto',
+      boxShadow: '0 0 30px rgba(255, 0, 128, 0.2)'
+    }}>
+      <h3 style={{ marginTop: '0', color: '#ff0080', fontSize: '14px', marginBottom: '15px' }}>
+        SYSTEM CONTROLS
+      </h3>
+
+      {/* Simulation controls */}
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px', fontSize: '11px', color: '#00ff87' }}>
+          SIMULATION
+        </label>
+        <button
+          onClick={() => setSimulationRunning(!simulationRunning)}
+          style={{
+            width: '100%',
+            padding: '10px',
+            background: simulationRunning ? '#00ff87' : 'transparent',
+            border: `2px solid #00ff87`,
+            color: simulationRunning ? '#000' : '#00ff87',
+            cursor: 'pointer',
+            fontFamily: '"Space Mono", monospace',
+            fontWeight: 'bold',
+            borderRadius: '4px',
+            marginBottom: '8px',
+            transition: 'all 0.3s'
+          }}
+        >
+          {simulationRunning ? '◼ STOP' : '▶ START'}
+        </button>
+        <button
+          onClick={resetSystem}
+          style={{
+            width: '100%',
+            padding: '8px',
+            background: 'transparent',
+            border: '1px solid #60efff',
+            color: '#60efff',
+            cursor: 'pointer',
+            fontFamily: '"Space Mono", monospace',
+            fontSize: '11px',
+            borderRadius: '4px'
+          }}
+        >
+          RESET
+        </button>
+      </div>
+
+      {/* Complexity */}
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px', fontSize: '11px', color: '#ffcc00' }}>
+          COMPLEXITY
+        </label>
+        <select
+          value={complexity}
+          onChange={(e) => setComplexity(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '8px',
+            background: '#0a0e27',
+            border: '1px solid #ffcc00',
+            color: '#ffcc00',
+            fontFamily: '"Space Mono", monospace',
+            fontSize: '11px',
+            borderRadius: '4px',
+            cursor: 'pointer'
+          }}
+        >
+          <option>low</option>
+          <option>medium</option>
+          <option>high</option>
+        </select>
+      </div>
+
+      {/* Node creation */}
+      <div style={{ marginBottom: '20px' }}>
+        <label style={{ display: 'block', marginBottom: '8px', fontSize: '11px', color: '#60efff' }}>
+          ADD NODES
+        </label>
+        <button
+          onClick={() => addNode('processor')}
+          style={{
+            width: '100%',
+            padding: '8px',
+            marginBottom: '6px',
+            background: 'transparent',
+            border: '1px solid #00ff87',
+            color: '#00ff87',
+            cursor: 'pointer',
+            fontFamily: '"Space Mono", monospace',
+            fontSize: '11px',
+            borderRadius: '4px'
+          }}
+        >
+          + PROCESSOR
+        </button>
+        <button
+          onClick={() => addNode('database')}
+          style={{
+            width: '100%',
+            padding: '8px',
+            marginBottom: '6px',
+            background: 'transparent',
+            border: '1px solid #ffcc00',
+            color: '#ffcc00',
+            cursor: 'pointer',
+            fontFamily: '"Space Mono", monospace',
+            fontSize: '11px',
+            borderRadius: '4px'
+          }}
+        >
+          + DATABASE
+        </button>
+        <button
+          onClick={() => addNode('network')}
+          style={{
+            width: '100%',
+            padding: '8px',
+            background: 'transparent',
+            border: '1px solid #60efff',
+            color: '#60efff',
+            cursor: 'pointer',
+            fontFamily: '"Space Mono", monospace',
+            fontSize: '11px',
+            borderRadius: '4px'
+          }}
+        >
+          + NETWORK
+        </button>
+      </div>
+
+      {/* Selected node info */}
+      {selectedNode && (
+        <div style={{
+          background: 'rgba(255, 0, 128, 0.1)',
+          border: '1px solid #ff0080',
+          padding: '12px',
+          borderRadius: '4px',
+          marginBottom: '20px',
+          fontSize: '11px'
+        }}>
+          <div style={{ marginBottom: '10px', color: '#ff0080', fontWeight: 'bold' }}>
+            SELECTED: {selectedNode.label}
+          </div>
+          <button
+            onClick={deleteSelected}
+            style={{
+              width: '100%',
+              padding: '8px',
+              background: 'transparent',
+              border: '1px solid #ff0080',
+              color: '#ff0080',
+              cursor: 'pointer',
+              fontFamily: '"Space Mono", monospace',
+              fontSize: '11px',
+              borderRadius: '4px'
+            }}
+          >
+            DELETE NODE
+          </button>
+        </div>
+      )}
+
+      {/* Stats */}
+      <div style={{
+        background: 'rgba(0, 255, 135, 0.1)',
+        border: '1px solid #00ff87',
+        padding: '12px',
+        borderRadius: '4px',
+        fontSize: '11px'
+      }}>
+        <div style={{ marginBottom: '8px', color: '#00ff87', fontWeight: 'bold' }}>STATS</div>
+        <div style={{ marginBottom: '4px' }}>Nodes: <span style={{ color: '#60efff' }}>{nodes.length}</span></div>
+        <div style={{ marginBottom: '4px' }}>Edges: <span style={{ color: '#60efff' }}>{edges.length}</span></div>
+        <div>Time: <span style={{ color: '#60efff' }}>{time}ms</span></div>
+      </div>
+    </div>
+  </div>
+
+  {/* Instructions */}
+  <div style={{
+    marginTop: '15px',
+    fontSize: '11px',
+    color: '#60efff',
+    opacity: 0.7,
+    borderTop: '1px solid #60efff',
+    paddingTop: '15px'
+  }}>
+    <strong>USAGE:</strong> Click nodes to select/drag. Start simulation to watch load dynamics. Add nodes to expand topology. Edges represent data flow.
+  </div>
+</div>
+
+);
+};
+
+</script>
+<script>
+try {
+  if (typeof React === "undefined") throw new Error("React failed to load from CDN.");
+  if (typeof ReactDOM === "undefined") throw new Error("ReactDOM failed to load from CDN.");
+  if (typeof Babel === "undefined") throw new Error("Babel failed to load from CDN.");
+  var src = document.getElementById("user-code").textContent;
+  var out;
+  try { out = Babel.transform(src, {presets: [["react", {runtime: "classic"}]]}).code; }
+  catch (te) { throw new Error("Babel transform failed: " + te.message); }
+  var fn = new Function("React", "ReactDOM", out + "\nReactDOM.createRoot(document.getElementById(\"root\")).render(React.createElement(NEXUSArchitect));");
+  fn(React, ReactDOM);
+} catch (e) {
+  var el = document.getElementById("err");
+  el.style.display = "block";
+  el.textContent = "Error: " + e.message;
+}
+</script>
+</body>
+</html>

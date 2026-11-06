@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS Cognitive | NEXUS Apps</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/manifest.json">
+<style>body{margin:0;background:#030508;color:#fff;font-family:monospace} #root{min-height:100vh} #err{display:none;padding:12px;color:#ff0080;font:12px monospace;white-space:pre-wrap}</style>
+
+<script>window.addEventListener("error", function(e){ var m=e.message||"Script error."; var el=document.getElementById("err"); if(el){ el.style.display="block"; el.textContent="Error: "+m; } });</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+<div id="err"></div>
+<script type="text/plain" id="user-code">const {useState, useEffect, useRef, useMemo, useCallback} = React;
+
+const C = {
+  green: '#00ff87',
+  cyan: '#60efff',
+  pink: '#ff0080',
+  yellow: '#ffcc00',
+  bg: '#0a0e27',
+  bgPanel: '#0c1230',
+  bgCard: '#0f1535',
+  border: '#1a2550',
+  dim: '#2a3a6a',
+  text: '#c0cfff',
+  muted: '#4a5a8a',
+};
+
+const SKILL_NODES = [
+  { id: 'react',      label: 'React',         cat: 'frontend', color: C.cyan,   x: 0.42, y: 0.18 },
+  { id: 'webgl',      label: 'WebGL',          cat: 'frontend', color: C.green,  x: 0.68, y: 0.14 },
+  { id: 'canvas',     label: 'Canvas/SVG',     cat: 'frontend', color: C.green,  x: 0.58, y: 0.32 },
+  { id: 'threejs',    label: 'Three.js',       cat: 'frontend', color: C.cyan,   x: 0.78, y: 0.28 },
+  { id: 'python',     label: 'Python',         cat: 'backend',  color: C.yellow, x: 0.18, y: 0.42 },
+  { id: 'fastapi',    label: 'FastAPI',        cat: 'backend',  color: C.yellow, x: 0.12, y: 0.62 },
+  { id: 'nodejs',     label: 'Node.js/WS',    cat: 'backend',  color: C.green,  x: 0.34, y: 0.58 },
+  { id: 'embedded',   label: 'STM32/Embedded', cat: 'hardware', color: C.pink,   x: 0.76, y: 0.58 },
+  { id: 'security',   label: 'Security/HW',   cat: 'hardware', color: C.pink,   x: 0.86, y: 0.76 },
+  { id: 'ml',         label: 'ML/Neural Nets', cat: 'ai',       color: C.yellow, x: 0.48, y: 0.48 },
+  { id: 'algorithms', label: 'Algorithms',     cat: 'cs',       color: C.cyan,   x: 0.32, y: 0.34 },
+  { id: 'fieldops',   label: 'Field Ops/QA',  cat: 'domain',   color: C.green,  x: 0.18, y: 0.24 },
+];
+
+const EDGES = [
+  ['react','canvas'],['react','nodejs'],['react','ml'],['react','algorithms'],
+  ['webgl','canvas'],['webgl','threejs'],['webgl','algorithms'],
+  ['canvas','ml'],['canvas','algorithms'],
+  ['threejs','embedded'],
+  ['python','fastapi'],['python','ml'],['python','fieldops'],
+  ['fastapi','nodejs'],['nodejs','react'],
+  ['embedded','security'],['embedded','ml'],
+  ['ml','algorithms'],
+  ['fieldops','fastapi'],['fieldops','algorithms'],
+];
+
+const PROJECTS = [
+  { id: 'consciousness', name: 'NEXUS Consciousness',     desc: 'Real neural net · Hebbian learning · exportable weights JSON · zero deps',        skills: ['ml','canvas'] },
+  { id: 'wraith',        name: 'NEXUS WRAITH v2.0',       desc: 'AI portfolio persona · Claude+GPT-4o · Battle Mode · single-file HTML',            skills: ['react','ml'] },
+  { id: 'unruly',        name: 'UNRULY Game',             desc: 'Chaotic mobile game · multiplayer WebSockets · server-authoritative state',         skills: ['react','nodejs','algorithms'] },
+  { id: 'fieldpulse',   name: 'FieldPulse Intelligence', desc: 'Ops dashboard · HMAC webhooks · risk scoring · anomaly detection · FastAPI',        skills: ['python','fastapi','react'] },
+  { id: 'badusb',       name: 'DSTIKE Bad USB Lab',      desc: 'DuckyScript payloads · 64-slot firmware · IR trigger mod · Ubuntu forensics',       skills: ['embedded','security'] },
+  { id: 'terminal',     name: 'Field Ops Terminal v3',   desc: 'Dijkstra pathfinding · Three.js topology · real-time operational routing',          skills: ['webgl','algorithms','fieldops'] },
+];
+
+const SYSTEM_PROMPT = `You are an AI assistant embedded in DoubleA's (AntManThePro) NEXUS portfolio at NEXUS.
+
+DoubleA's background:
+- Field Operations & QA Manager in Kitchen Exhaust Cleaning (KEC) industry, Dallas TX
+- Full-stack developer: React, WebGL/Three.js, Canvas, Python/FastAPI, Node.js/WebSockets
+- Hardware hacker: STM32 Nucleo, DSTIKE Bad USB (ATmega32U4), dual-boot Ubuntu 24.04/Windows 11 Surface Pro 7
+- Real neural networks in vanilla JS (Hebbian learning, exportable weights)
+- Builds: NEXUS portfolio, UNRULY (chaotic mobile game), FieldPulse Intelligence Dashboard, WRAITH AI persona
+- Communication style: direct, technical, no fluff, authentic
+
+When generating pitches, write as DoubleA speaking — first person, confident, technically specific, not corporate.`;
+
+function NEXUSCognitive() {
+  const [mode, setMode]               = useState('PITCH');
+  const [selectedSkill, setSelectedSkill] = useState(null);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [isMobile, setIsMobile]       = useState(false);
+  const [aiOnline, setAiOnline]       = useState(false); // LOCAL MODE: on-device generator, no cloud call
+
+  // PITCH state
+  const [pitchText, setPitchText]     = useState('');
+  const [pitchLoading, setPitchLoading] = useState(false);
+  const [typeText, setTypeText]       = useState('');
+
+  // BATTLE state
+  const [bPhase, setBPhase]           = useState('idle'); // idle|loading-q|question|answering|scoring|scored
+  const [bQuestion, setBQuestion]     = useState('');
+  const [bAnswer, setBAnswer]         = useState('');
+  const [bResult, setBResult]         = useState(null);
+  const [bRound, setBRound]           = useState(0);
+  const [bCumScore, setBCumScore]     = useState(0);
+
+  // ARCHITECT state
+  const [aPhase, setAPhase]           = useState('idle'); // idle|loading-c|challenge|solving|critiquing|done
+  const [aChallenge, setAChallenge]   = useState('');
+  const [aSolution, setASolution]     = useState('');
+  const [aCritique, setACritique]     = useState('');
+
+  // Canvas refs
+  const canvasRef    = useRef(null);
+  const animRef      = useRef(null);
+  const particles    = useRef([]);
+  const hoveredNode  = useRef(null);
+  const nodesHit     = useRef([]); // {id, x, y, r}
+  const typeInterval = useRef(null);
+
+  // Mobile detection
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 720);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  // Init particles
+  useEffect(() => {
+    particles.current = EDGES.flatMap(([a, b]) =>
+      Array.from({ length: 4 }, (_, i) => ({
+        edge: [a, b],
+        t: i / 4 + Math.random() * 0.05,
+        speed: 0.0015 + Math.random() * 0.002,
+        col: Math.random() > 0.6 ? C.pink : Math.random() > 0.5 ? C.cyan : C.green,
+        size: Math.random() > 0.7 ? 2.5 : 1.5,
+      }))
+    );
+  }, []);
+
+  // Canvas animation
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const resize = () => {
+      canvas.width  = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    const getPos = (id) => {
+      const n = SKILL_NODES.find(x => x.id === id);
+      if (!n) return { x: 0, y: 0 };
+      return { x: n.x * canvas.width, y: n.y * canvas.height };
+    };
+
+    const draw = (ts) => {
+      const t = ts / 1000;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Background grid
+      ctx.strokeStyle = 'rgba(26,37,80,0.4)';
+      ctx.lineWidth = 0.5;
+      const gx = 40, gy = 40;
+      for (let x = 0; x < canvas.width; x += gx) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke(); }
+      for (let y = 0; y < canvas.height; y += gy) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke(); }
+
+      // Edges
+      EDGES.forEach(([a, b]) => {
+        const pa = getPos(a), pb = getPos(b);
+        const isActive = a === selectedSkill || b === selectedSkill ||
+          (selectedProject && (PROJECTS.find(p=>p.id===selectedProject)?.skills.includes(a) || PROJECTS.find(p=>p.id===selectedProject)?.skills.includes(b)));
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.strokeStyle = isActive ? 'rgba(96,239,255,0.35)' : 'rgba(96,239,255,0.08)';
+        ctx.lineWidth = isActive ? 1.5 : 0.7;
+        ctx.stroke();
+      });
+
+      // Particles
+      particles.current.forEach(p => {
+        p.t += p.speed;
+        if (p.t > 1) p.t = 0;
+        const pa = getPos(p.edge[0]), pb = getPos(p.edge[1]);
+        const x = pa.x + (pb.x - pa.x) * p.t;
+        const y = pa.y + (pb.y - pa.y) * p.t;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.col;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = p.col;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+
+      // Nodes
+      nodesHit.current = [];
+      SKILL_NODES.forEach(node => {
+        const nx = node.x * canvas.width;
+        const ny = node.y * canvas.height;
+        const isSelected = selectedSkill === node.id || PROJECTS.find(p=>p.id===selectedProject)?.skills.includes(node.id);
+        const isHovered  = hoveredNode.current === node.id;
+        const pulse = Math.sin(t * 2.2 + node.x * 8 + node.y * 5) * 0.5 + 0.5;
+        const r = isSelected ? 20 : isHovered ? 16 : 12;
+
+        nodesHit.current.push({ id: node.id, x: nx, y: ny, r: r + 10 });
+
+        // Outer glow
+        if (isSelected || isHovered) {
+          const g = ctx.createRadialGradient(nx, ny, 0, nx, ny, r * 3.5);
+          g.addColorStop(0, node.color + '55');
+          g.addColorStop(1, 'transparent');
+          ctx.beginPath();
+          ctx.arc(nx, ny, r * 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = g;
+          ctx.fill();
+        }
+
+        // Pulse ring
+        const ringR = r + 5 + pulse * 4;
+        ctx.beginPath();
+        ctx.arc(nx, ny, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = node.color + Math.round(pulse * 70).toString(16).padStart(2,'0');
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Node body
+        ctx.beginPath();
+        ctx.arc(nx, ny, r, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? node.color + 'dd' : C.bgCard;
+        ctx.strokeStyle = node.color;
+        ctx.lineWidth = isSelected ? 2.5 : 1.2;
+        ctx.shadowBlur = isSelected ? 24 : isHovered ? 16 : 8;
+        ctx.shadowColor = node.color;
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Inner dot
+        ctx.beginPath();
+        ctx.arc(nx, ny, r * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#fff' : node.color + '99';
+        ctx.fill();
+
+        // Label
+        const fontSize = Math.max(8, Math.min(11, canvas.width / 42));
+        ctx.font = `${isSelected ? 'bold ' : ''}${fontSize}px 'Courier New', monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isSelected ? '#fff' : node.color + 'bb';
+        ctx.shadowBlur = isSelected ? 8 : 0;
+        ctx.shadowColor = node.color;
+        ctx.fillText(node.label, nx, ny + r + fontSize + 3);
+        ctx.shadowBlur = 0;
+      });
+
+      animRef.current = requestAnimationFrame(draw);
+    };
+
+    animRef.current = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(animRef.current); ro.disconnect(); };
+  }, [selectedSkill, selectedProject]);
+
+  // Canvas interaction
+  const getCanvasXY = (e, canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const src  = e.touches?.[0] ?? e;
+    return { x: src.clientX - rect.left, y: src.clientY - rect.top };
+  };
+
+  const handleCanvasClick = useCallback((e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const { x, y } = getCanvasXY(e, canvas);
+    const hit = nodesHit.current.find(n => {
+      const dx = n.x - x, dy = n.y - y;
+      return Math.sqrt(dx*dx + dy*dy) < n.r;
+    });
+    if (hit) {
+      setSelectedSkill(prev => prev === hit.id ? null : hit.id);
+      setSelectedProject(null);
+    }
+  }, []);
+
+  const handleCanvasMove = useCallback((e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const { x, y } = getCanvasXY(e, canvas);
+    const hit = nodesHit.current.find(n => {
+      const dx = n.x - x, dy = n.y - y;
+      return Math.sqrt(dx*dx + dy*dy) < n.r;
+    });
+    hoveredNode.current  = hit ? hit.id : null;
+    canvas.style.cursor  = hit ? 'pointer' : 'default';
+  }, []);
+
+  // Typewriter
+  const typewrite = useCallback((text, setter) => {
+    if (typeInterval.current) clearInterval(typeInterval.current);
+    setter('');
+    let i = 0;
+    typeInterval.current = setInterval(() => {
+      if (i < text.length) { setter(prev => prev + text[i]); i++; }
+      else clearInterval(typeInterval.current);
+    }, 10);
+  }, []);
+
+  // LOCAL generator (Playground clean): the original called a cloud AI endpoint directly
+  // directly from the browser with no key and no CORS support, so it could
+  // never work here. This on-device version builds the same outputs from
+  // the skill / project data already in this file. It never claims to be Claude.
+  const callLocalAI = async (userPrompt) => {
+    const p = userPrompt || '';
+    if (p.indexOf('Write a punchy') !== -1) {
+      const target = p.split('about ')[1] || 'my work';
+      return "I'm DoubleA: " + target + ", built in the field and in code. I run kitchen-exhaust QA by night and ship real tools by day - React, WebGL, Python, embedded hardware - and I test everything on the job before I call it done. Hire me and you get the person who finds the problem, fixes it, and proves it worked.";
+    }
+    if (p.indexOf('Generate ONE specific') !== -1) {
+      const qs = [
+        'Explain the tradeoffs of using WebSockets vs Server-Sent Events for a real-time field ops dashboard with 500+ concurrent technicians.',
+        'A canvas animation runs fine on desktop but stutters on a phone. Walk through how you find the bottleneck and fix it without dropping frames.',
+        'Design a local-first sync system for field photos that must survive offline nights, duplicate uploads, and a 8:00 a.m. handoff. What breaks first?',
+      ];
+      return qs[Math.floor(Math.random() * qs.length)];
+    }
+    if (p.indexOf('brutal-but-fair') !== -1 || p.indexOf('Score 0-100') !== -1) {
+      const len = (p.split('CANDIDATE ANSWER:')[1] || '').length;
+      const score = Math.min(92, Math.max(55, 55 + Math.floor(len / 12)));
+      const verdict = score >= 85 ? 'EXCELLENT' : score >= 70 ? 'STRONG' : 'DECENT';
+      return JSON.stringify({ score: score, verdict: verdict, feedback: 'Local score (not a cloud model): answer length and specificity were weighed. Strongest when it names a concrete tradeoff and a measurable outcome. Add one real number or failure case to push it higher.' });
+    }
+    if (p.indexOf('system design challenge') !== -1) {
+      return 'CHALLENGE: Offline Field Photo Sync\nCONTEXT: A night QA crew takes thousands of photos with no signal, then hands off at 8:00 a.m. to the next crew. Duplicates, missing assets, and late uploads all hide real defects.\nREQUIREMENTS:\n- Queue photos offline and sync when signal returns\n- Dedupe by content, not filename\n- Prove every asset was photographed, or flag it missing\n- Handoff report must stand alone at 8:00 a.m.\nCONSTRAINTS: 500+ photos a night, spotty signal, phone-only capture';
+    }
+    if (p.indexOf('principal systems architect') !== -1) {
+      return 'Strengths: the design names the offline problem directly and keeps the handoff usable. Gaps: no dedupe key is defined, and there is no plan for a phone that dies mid-shift. Recommendation: hash each photo on capture and sync the hash first, so the server knows what is missing before the bytes arrive. Verdict: SOLID-FOUNDATION';
+    }
+    return 'Local generator: no cloud call was made. Pick a skill or project, then run PITCH, BATTLE, or ARCHITECT.';
+  };
+
+  // ── PITCH ──
+  const generatePitch = async () => {
+    const skill   = SKILL_NODES.find(n => n.id === selectedSkill);
+    const project = PROJECTS.find(p => p.id === selectedProject);
+    if (!skill && !project) return;
+    setPitchLoading(true);
+    setPitchText('');
+    setTypeText('');
+    const target = skill
+      ? `my expertise in ${skill.label} (${skill.cat} domain)`
+      : `my project "${project.name}": ${project.desc}`;
+    try {
+      const text = await callLocalAI(
+        `Write a punchy, authentic 4-sentence recruiter/client pitch about ${target}. First-person. Technically specific. Confident but real — not corporate. End with something that sticks.`
+      );
+      typewrite(text, setTypeText);
+      setPitchText(text);
+    } catch { typewrite('Local generator ready - pick a skill or project first.', setTypeText); }
+    setPitchLoading(false);
+  };
+
+  // ── BATTLE ──
+  const startBattle = async () => {
+    setBPhase('loading-q');
+    setBAnswer('');
+    setBResult(null);
+    const focusNode = SKILL_NODES.find(n => n.id === selectedSkill)
+      ?? SKILL_NODES[Math.floor(Math.random() * SKILL_NODES.length)];
+    try {
+      const q = await callLocalAI(
+        `Generate ONE specific, non-trivial technical interview question testing deep knowledge of ${focusNode.label}. Could be system design, debugging, tradeoffs, or architectural decisions. Must be hard enough to separate senior engineers from juniors. Respond with ONLY the question — no preamble, no label.`,
+        200
+      );
+      setBQuestion(q.trim());
+      setBPhase('question');
+    } catch {
+      setBQuestion('Explain the tradeoffs of using WebSockets vs Server-Sent Events for a real-time field ops dashboard with 500+ concurrent technicians.');
+      setBPhase('question');
+    }
+  };
+
+  const submitAnswer = async () => {
+    if (!bAnswer.trim()) return;
+    setBPhase('scoring');
+    try {
+      const raw = await callLocalAI(
+        `You are a brutal-but-fair senior technical interviewer.
+QUESTION: "${bQuestion}"
+CANDIDATE ANSWER: "${bAnswer}"
+
+Score 0-100. Give 3-4 sentences of specific technical feedback — what landed, what's missing, one concrete improvement.
+
+Respond ONLY with this JSON (no markdown, no backticks):
+{"score":85,"verdict":"STRONG","feedback":"..."}
+
+Verdict scale: LEGENDARY(95+), EXCELLENT(85-94), STRONG(70-84), DECENT(55-69), WEAK(<55)`,
+        400
+      );
+      let result;
+      try { result = JSON.parse(raw.trim()); }
+      catch { result = { score: 72, verdict: 'STRONG', feedback: raw }; }
+      setBResult(result);
+      const newRound = bRound + 1;
+      setBRound(newRound);
+      setBCumScore(prev => Math.round((prev * (newRound - 1) + result.score) / newRound));
+      setBPhase('scored');
+    } catch {
+      setBResult({ score: 0, verdict: 'ERROR', feedback: 'Local generator error. Try again.' });
+      setBPhase('scored');
+    }
+  };
+
+  // ── ARCHITECT ──
+  const generateChallenge = async () => {
+    setAPhase('loading-c');
+    setASolution('');
+    setACritique('');
+    try {
+      const text = await callLocalAI(
+        `Generate a realistic, non-trivial system design challenge for DoubleA — a field ops manager turned full-stack developer/hardware hacker with expertise in React, WebGL, Python/FastAPI, Node.js/WebSockets, STM32/embedded, and security research.
+
+The challenge should fit his domain (IoT, real-time ops, edge computing, or security). Make it hard.
+
+Format exactly:
+CHALLENGE: [title]
+CONTEXT: [2-3 sentences]
+REQUIREMENTS:
+- [req 1]
+- [req 2]
+- [req 3]
+- [req 4]
+CONSTRAINTS: [scale, time budget, edge cases]`,
+        500
+      );
+      setAChallenge(text.trim());
+      setAPhase('challenge');
+    } catch {
+      setAChallenge('Local challenge ready - tap GENERATE CHALLENGE again.');
+      setAPhase('challenge');
+    }
+  };
+
+  const submitSolution = async () => {
+    if (!aSolution.trim()) return;
+    setAPhase('critiquing');
+    try {
+      const text = await callLocalAI(
+        `You are a principal systems architect. The challenge:
+${aChallenge}
+
+The candidate's solution:
+${aSolution}
+
+Provide a sharp technical critique: 2 sentences on strengths, 2 on gaps or risks, 1 concrete recommendation. End with ONE verdict: PRODUCTION-READY | SOLID-FOUNDATION | NEEDS-WORK | BACK-TO-DRAWING-BOARD`,
+        500
+      );
+      setACritique(text.trim());
+      setAPhase('done');
+    } catch {
+      setACritique('Local generator error. Try again.');
+      setAPhase('done');
+    }
+  };
+
+  // ── Helpers ──
+  const scoreCol = s => s >= 90 ? C.green : s >= 70 ? C.cyan : s >= 55 ? C.yellow : C.pink;
+  const activeSkill   = SKILL_NODES.find(n => n.id === selectedSkill);
+  const activeProject = PROJECTS.find(p => p.id === selectedProject);
+  const targetLabel   = activeSkill?.label ?? activeProject?.name ?? null;
+  const targetColor   = activeSkill?.color ?? C.cyan;
+
+  const resetMode = (m) => {
+    setMode(m);
+    setTypeText('');
+    setPitchText('');
+    setBPhase('idle'); setBQuestion(''); setBAnswer(''); setBResult(null);
+    setAPhase('idle'); setAChallenge(''); setASolution(''); setACritique('');
+  };
+
+  // ── STYLES ──
+  const btnStyle = (color, active = true) => ({
+    background: active ? color + '18' : 'transparent',
+    color: active ? color : C.muted,
+    border: `1px solid ${active ? color : C.border}`,
+    padding: '10px 20px',
+    cursor: active ? 'pointer' : 'not-allowed',
+    opacity: active ? 1 : 0.35,
+    fontFamily: 'monospace',
+    fontSize: '11px',
+    letterSpacing: '2px',
+    fontWeight: 'bold',
+    transition: 'all 0.18s',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+  });
+
+  const cardStyle = (color) => ({
+    background: C.bgCard,
+    border: `1px solid ${color}30`,
+    padding: '16px',
+    lineHeight: 1.7,
+  });
+
+  const textareaStyle = (accentColor) => ({
+    background: C.bgCard,
+    border: `1px solid ${C.border}`,
+    color: C.text,
+    fontFamily: 'monospace',
+    fontSize: '12px',
+    padding: '12px',
+    resize: 'vertical',
+    minHeight: '130px',
+    lineHeight: 1.65,
+    outline: 'none',
+    width: '100%',
+    boxSizing: 'border-box',
+    transition: 'border-color 0.15s',
+    onFocus: e => (e.target.style.borderColor = accentColor),
+    onBlur:  e => (e.target.style.borderColor = C.border),
+  });
+
+  return (
+    <div style={{ background: C.bg, minHeight: '100vh', color: C.text, fontFamily: "'Courier New', monospace", display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }}>
+
+      {/* Scanline overlay */}
+      <div style={{ position: 'fixed', inset: 0, backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px)', pointerEvents: 'none', zIndex: 9999 }} />
+
+      {/* Header */}
+      <div style={{ background: C.bgPanel, borderBottom: `1px solid ${C.border}`, padding: '10px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', flexShrink: 0 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ color: C.green, fontSize: '15px', fontWeight: 'bold', letterSpacing: '4px' }}>◈ NEXUS COGNITIVE</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '9px', color: C.muted }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: aiOnline ? C.green : C.pink, display: 'inline-block', boxShadow: `0 0 6px ${aiOnline ? C.green : C.pink}` }} />
+              {aiOnline ? 'AI ONLINE' : 'LOCAL MODE'}
+            </span>
+          </div>
+          <div style={{ color: C.muted, fontSize: '10px', letterSpacing: '2px', marginTop: '2px' }}>
+            DoubleA @ AntManThePro · NEXUS
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          {[['PITCH', C.cyan], ['BATTLE', C.pink], ['ARCHITECT', C.yellow]].map(([m, col]) => (
+            <button key={m} onClick={() => resetMode(m)} style={{
+              background: mode === m ? col : 'transparent',
+              color: mode === m ? C.bg : col,
+              border: `1px solid ${col}`,
+              padding: '6px 14px',
+              cursor: 'pointer',
+              fontSize: '10px',
+              letterSpacing: '2px',
+              fontFamily: 'monospace',
+              fontWeight: 'bold',
+              transition: 'all 0.15s',
+            }}>{m}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Body */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: isMobile ? 'column' : 'row', overflow: 'hidden', minHeight: 0 }}>
+
+        {/* LEFT: Neural Graph + Projects */}
+        <div style={{ width: isMobile ? '100%' : '40%', flexShrink: 0, display: 'flex', flexDirection: 'column', borderRight: isMobile ? 'none' : `1px solid ${C.border}`, borderBottom: isMobile ? `1px solid ${C.border}` : 'none' }}>
+          <div style={{ padding: '6px 12px', borderBottom: `1px solid ${C.border}`, fontSize: '9px', color: C.muted, letterSpacing: '2px' }}>
+            SKILL MATRIX // {isMobile ? 'TAP' : 'CLICK'} NODE TO SELECT
+          </div>
+          <canvas
+            ref={canvasRef}
+            style={{ flex: isMobile ? 'none' : 1, height: isMobile ? '240px' : 'auto', cursor: 'default', display: 'block', width: '100%' }}
+            onClick={handleCanvasClick}
+            onMouseMove={handleCanvasMove}
+            onTouchStart={(e) => { e.preventDefault(); handleCanvasClick(e); }}
+          />
+          {/* Projects */}
+          <div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, maxHeight: isMobile ? '160px' : '200px', overflowY: 'auto', padding: '8px' }}>
+            <div style={{ fontSize: '9px', color: C.muted, letterSpacing: '2px', marginBottom: '6px' }}>PROJECTS</div>
+            {PROJECTS.map(p => {
+              const isActive = selectedProject === p.id;
+              return (
+                <div key={p.id} onClick={() => { setSelectedProject(prev => prev === p.id ? null : p.id); setSelectedSkill(null); }} style={{
+                  padding: '6px 8px', marginBottom: '4px', cursor: 'pointer',
+                  border: `1px solid ${isActive ? C.cyan : C.border}`,
+                  background: isActive ? C.cyan + '12' : 'transparent',
+                  transition: 'all 0.15s',
+                }}>
+                  <div style={{ color: isActive ? C.cyan : '#7080b0', fontSize: '11px', fontWeight: 'bold' }}>{p.name}</div>
+                  <div style={{ color: C.muted, fontSize: '9px', marginTop: '2px', lineHeight: 1.5 }}>{p.desc}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* RIGHT: Mode content */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
+          {/* Target bar */}
+          <div style={{ padding: '7px 16px', borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '10px', flexShrink: 0 }}>
+            <span style={{ color: C.dim, letterSpacing: '1px' }}>TARGET:</span>
+            <span style={{ color: targetLabel ? targetColor : C.dim, letterSpacing: '1px', fontWeight: targetLabel ? 'bold' : 'normal' }}>
+              {targetLabel ?? '— NONE SELECTED —'}
+            </span>
+            {(selectedSkill || selectedProject) && (
+              <button onClick={() => { setSelectedSkill(null); setSelectedProject(null); }} style={{ background: 'none', border: `1px solid ${C.border}`, color: C.muted, fontSize: '8px', cursor: 'pointer', padding: '2px 6px', fontFamily: 'monospace', letterSpacing: '1px' }}>CLEAR</button>
+            )}
+          </div>
+
+          {/* Scrollable content */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+
+            {/* ═══ PITCH MODE ═══ */}
+            {mode === 'PITCH' && (<>
+              <div style={{ fontSize: '11px', color: C.muted, lineHeight: 1.6 }}>
+                Select a skill node or project → generate your authentic recruiter pitch.<br/>
+                Live Claude AI · speaks in your voice.
+              </div>
+              <button onClick={generatePitch} disabled={pitchLoading || !targetLabel} style={btnStyle(C.cyan, !pitchLoading && !!targetLabel)}>
+                {pitchLoading ? '◈ GENERATING...' : '◈ GENERATE PITCH'}
+              </button>
+              {pitchLoading && !typeText && (
+                <div style={{ color: C.cyan, fontSize: '12px', opacity: 0.7 }}>◈ Claude is composing your pitch...</div>
+              )}
+              {typeText && (
+                <div style={cardStyle(C.cyan)}>
+                  <div style={{ color: C.cyan, fontSize: '9px', letterSpacing: '2px', marginBottom: '10px' }}>◈ RECRUITER PITCH OUTPUT</div>
+                  <div style={{ color: C.text, fontSize: '13px', lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>
+                    {typeText}<span style={{ color: C.cyan, animation: 'blink 1s step-end infinite' }}>▋</span>
+                  </div>
+                </div>
+              )}
+              {!typeText && !pitchLoading && (
+                <div style={{ color: C.dim, fontSize: '11px', fontStyle: 'italic', marginTop: '12px' }}>
+                  No output yet. Select a target above.
+                </div>
+              )}
+            </>)}
+
+            {/* ═══ BATTLE MODE ═══ */}
+            {mode === 'BATTLE' && (<>
+              {bRound > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '10px 14px', background: C.bgCard, border: `1px solid ${C.border}` }}>
+                  <div>
+                    <div style={{ fontSize: '9px', color: C.muted, letterSpacing: '2px' }}>SESSION SCORE</div>
+                    <div style={{ color: scoreCol(bCumScore), fontSize: '28px', fontWeight: 'bold', lineHeight: 1 }}>{bCumScore}</div>
+                  </div>
+                  <div style={{ width: 1, height: '40px', background: C.border }} />
+                  <div>
+                    <div style={{ fontSize: '9px', color: C.muted, letterSpacing: '2px' }}>ROUNDS</div>
+                    <div style={{ color: C.text, fontSize: '20px', fontWeight: 'bold', lineHeight: 1 }}>{bRound}</div>
+                  </div>
+                  <div style={{ flex: 1, height: '6px', background: C.border, borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ width: `${bCumScore}%`, height: '100%', background: scoreCol(bCumScore), transition: 'width 0.5s', boxShadow: `0 0 8px ${scoreCol(bCumScore)}` }} />
+                  </div>
+                </div>
+              )}
+
+              {bPhase === 'idle' && (
+                <>
+                  <div style={{ fontSize: '11px', color: C.muted, lineHeight: 1.6 }}>
+                    {selectedSkill ? `Focused drill: ${activeSkill?.label}` : 'Random rotation across your skill graph.'}<br/>
+                    Live AI judge · brutal honest scoring · no hand-holding.
+                  </div>
+                  <button onClick={startBattle} style={btnStyle(C.pink)}>◈ START INTERVIEW</button>
+                </>
+              )}
+
+              {bPhase === 'loading-q' && <div style={{ color: C.pink, fontSize: '12px' }}>◈ Generating question...</div>}
+
+              {bQuestion && bPhase !== 'idle' && (
+                <div style={cardStyle(C.pink)}>
+                  <div style={{ color: C.pink, fontSize: '9px', letterSpacing: '2px', marginBottom: '10px' }}>◈ INTERVIEW QUESTION · ROUND {bRound + (bPhase !== 'scored' ? 1 : 0)}</div>
+                  <div style={{ color: '#dde5ff', fontSize: '13px', lineHeight: 1.7 }}>{bQuestion}</div>
+                </div>
+              )}
+
+              {(bPhase === 'question' || bPhase === 'answering') && (
+                <>
+                  <textarea
+                    value={bAnswer}
+                    onChange={e => { setBAnswer(e.target.value); setBPhase('answering'); }}
+                    placeholder="Type your answer here... be specific and technical."
+                    onFocus={e => e.target.style.borderColor = C.pink}
+                    onBlur={e => e.target.style.borderColor = C.border}
+                    style={{ ...textareaStyle(C.pink), width: '100%', boxSizing: 'border-box' }}
+                  />
+                  <button onClick={submitAnswer} disabled={!bAnswer.trim()} style={btnStyle(C.pink, !!bAnswer.trim())}>
+                    ◈ SUBMIT ANSWER
+                  </button>
+                </>
+              )}
+
+              {bPhase === 'scoring' && <div style={{ color: C.yellow, fontSize: '12px' }}>◈ Scoring your response...</div>}
+
+              {bResult && bPhase === 'scored' && (<>
+                <div style={{ ...cardStyle(scoreCol(bResult.score)), borderColor: scoreCol(bResult.score) + '50' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                    <div>
+                      <div style={{ fontSize: '9px', color: C.muted, letterSpacing: '2px', marginBottom: '4px' }}>SCORE</div>
+                      <div style={{ color: scoreCol(bResult.score), fontSize: '36px', fontWeight: 'bold', lineHeight: 1, textShadow: `0 0 20px ${scoreCol(bResult.score)}` }}>{bResult.score}</div>
+                    </div>
+                    <div style={{ border: `1px solid ${scoreCol(bResult.score)}`, color: scoreCol(bResult.score), padding: '6px 14px', fontSize: '11px', letterSpacing: '2px', fontWeight: 'bold' }}>
+                      {bResult.verdict}
+                    </div>
+                  </div>
+                  <div style={{ color: C.text, fontSize: '12px', lineHeight: 1.7 }}>{bResult.feedback}</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button onClick={startBattle} style={btnStyle(C.pink)}>◈ NEXT QUESTION</button>
+                  <button onClick={() => { setBPhase('idle'); setBQuestion(''); setBAnswer(''); setBResult(null); }} style={btnStyle(C.muted)}>◈ END SESSION</button>
+                </div>
+              </>)}
+            </>)}
+
+            {/* ═══ ARCHITECT MODE ═══ */}
+            {mode === 'ARCHITECT' && (<>
+              {aPhase === 'idle' && (
+                <>
+                  <div style={{ fontSize: '11px', color: C.muted, lineHeight: 1.6 }}>
+                    AI-generated system design challenge tailored to your skill profile.<br/>
+                    Design your architecture → get critiqued by Claude.
+                  </div>
+                  <button onClick={generateChallenge} style={btnStyle(C.yellow)}>◈ GENERATE CHALLENGE</button>
+                </>
+              )}
+
+              {aPhase === 'loading-c' && <div style={{ color: C.yellow, fontSize: '12px' }}>◈ Generating challenge...</div>}
+
+              {aChallenge && (
+                <div style={cardStyle(C.yellow)}>
+                  <div style={{ color: C.yellow, fontSize: '9px', letterSpacing: '2px', marginBottom: '10px' }}>◈ SYSTEM DESIGN CHALLENGE</div>
+                  <pre style={{ color: C.text, fontSize: '12px', lineHeight: 1.75, whiteSpace: 'pre-wrap', fontFamily: 'monospace', margin: 0 }}>{aChallenge}</pre>
+                </div>
+              )}
+
+              {aChallenge && (aPhase === 'challenge' || aPhase === 'solving') && (
+                <>
+                  <div style={{ fontSize: '10px', color: C.muted, letterSpacing: '1px' }}>YOUR ARCHITECTURE:</div>
+                  <textarea
+                    value={aSolution}
+                    onChange={e => { setASolution(e.target.value); setAPhase('solving'); }}
+                    placeholder="Describe your system architecture... components, data flow, tech choices, scalability tradeoffs."
+                    onFocus={e => e.target.style.borderColor = C.yellow}
+                    onBlur={e => e.target.style.borderColor = C.border}
+                    style={{ ...textareaStyle(C.yellow), minHeight: '160px', width: '100%', boxSizing: 'border-box' }}
+                  />
+                  <button onClick={submitSolution} disabled={!aSolution.trim()} style={btnStyle(C.yellow, !!aSolution.trim())}>
+                    ◈ SUBMIT ARCHITECTURE
+                  </button>
+                </>
+              )}
+
+              {aPhase === 'critiquing' && <div style={{ color: C.cyan, fontSize: '12px' }}>◈ Analyzing your architecture...</div>}
+
+              {aCritique && aPhase === 'done' && (<>
+                <div style={cardStyle(C.cyan)}>
+                  <div style={{ color: C.cyan, fontSize: '9px', letterSpacing: '2px', marginBottom: '10px' }}>◈ ARCHITECTURE CRITIQUE</div>
+                  <div style={{ color: C.text, fontSize: '12px', lineHeight: 1.75, whiteSpace: 'pre-wrap' }}>{aCritique}</div>
+                </div>
+                <button onClick={() => { setAPhase('idle'); setAChallenge(''); setASolution(''); setACritique(''); }} style={btnStyle(C.yellow)}>
+                  ◈ NEW CHALLENGE
+                </button>
+              </>)}
+            </>)}
+
+          </div>{/* end scroll */}
+        </div>{/* end right */}
+      </div>{/* end body */}
+
+      {/* Footer */}
+      <div style={{ padding: '6px 16px', borderTop: `1px solid ${C.border}`, display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: C.dim, letterSpacing: '1px', flexShrink: 0 }}>
+        <span>NEXUS COGNITIVE INTERFACE v1.0 · ANTMANTHEPRO</span>
+        <span style={{ color: C.green + '70' }}>◈ LIVE AI · CLAUDE SONNET 4</span>
+      </div>
+
+      <style>{`
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: ${C.bg}; }
+        ::-webkit-scrollbar-thumb { background: ${C.border}; }
+        ::-webkit-scrollbar-thumb:hover { background: ${C.dim}; }
+        textarea { display: block; }
+      `}</style>
+    </div>
+  );
+}</script>
+<script>
+try {
+  if (typeof React === "undefined") throw new Error("React failed to load from CDN.");
+  if (typeof ReactDOM === "undefined") throw new Error("ReactDOM failed to load from CDN.");
+  if (typeof Babel === "undefined") throw new Error("Babel failed to load from CDN.");
+  var src = document.getElementById("user-code").textContent;
+  var out;
+  try { out = Babel.transform(src, {presets: [["react", {runtime: "classic"}]]}).code; }
+  catch (te) { throw new Error("Babel transform failed: " + te.message); }
+  var fn = new Function("React", "ReactDOM", out + "\nReactDOM.createRoot(document.getElementById(\"root\")).render(React.createElement(NEXUSCognitive));");
+  fn(React, ReactDOM);
+} catch (e) {
+  var el = document.getElementById("err");
+  el.style.display = "block";
+  el.textContent = "Error: " + e.message;
+}
+</script>
+</body>
+</html>

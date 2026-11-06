@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Truly Unruly | NEXUS Apps</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/manifest.json">
+<style>body{margin:0;background:#030508;color:#fff;font-family:monospace} #root{min-height:100vh} #err{display:none;padding:12px;color:#ff0080;font:12px monospace;white-space:pre-wrap}</style>
+<script src="https://cdn.tailwindcss.com" crossorigin="anonymous"></script>
+<script>window.addEventListener("error", function(e){ var m=e.message||"Script error."; var el=document.getElementById("err"); if(el){ el.style.display="block"; el.textContent="Error: "+m; } });</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+<div id="err"></div>
+<script type="text/plain" id="user-code">const {useState, useEffect, useRef, useMemo, useCallback} = React;
+
+// Truly Unruly - Conscious Chaos Core
+//
+// This component implements a self-evolving game built on top of the
+// earlier chaos engine. It introduces behaviour awareness, mutable
+// logic and reflective UI elements. Each click not only changes the
+// score and chaos values but also alters the way rules are created.
+// Over time, the component learns the player's style and reacts by
+// modifying its own mutation algorithm. At high chaos levels the UI
+// can deteriorate and remove its own sections, symbolising
+// cognitive decay. It persists state via localStorage and supports
+// replay URLs, loot drops, time rewind and boss mode. This is a
+// living frontend experiment designed to explore emergent behaviour.
+
+
+// Safe storage: the Playground preview iframe blocks localStorage, so every
+// read/write goes through this guard instead of crashing the render.
+const __memStore = {};
+const safeGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return __memStore[k] || null; } };
+const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { __memStore[k] = v; } };
+
+function TrulyUnrulyGame() {
+  // Core state
+  const [score, setScore] = useState(() => {
+    const s = safeGet('score');
+    return s ? JSON.parse(s) : 0;
+  });
+  const [chaos, setChaos] = useState(() => {
+    const c = safeGet('chaos');
+    return c ? JSON.parse(c) : 0;
+  });
+  const [currentRule, setCurrentRule] = useState('Click the button to score points');
+  const [buttonText, setButtonText] = useState(() => {
+    const bt = safeGet('buttonText');
+    return bt || 'CLICK ME';
+  });
+  const [timer, setTimer] = useState(10);
+  const [isReversed, setIsReversed] = useState(false);
+  const [colorScheme, setColorScheme] = useState('bg-gradient-to-br from-purple-600 to-blue-600');
+  const [randomImage, setRandomImage] = useState(null);
+  const [gameElements, setGameElements] = useState([]);
+  const [mutationLog, setMutationLog] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [bossMode, setBossMode] = useState(false);
+  const [lootDrops, setLootDrops] = useState([]);
+  const [achievements, setAchievements] = useState(() => {
+    const ach = safeGet('achievements');
+    return ach ? JSON.parse(ach) : [];
+  });
+  const [reverseCount, setReverseCount] = useState(0);
+  const [clickCount, setClickCount] = useState(0);
+  const [glitchCaptures, setGlitchCaptures] = useState(0);
+  const [playback, setPlayback] = useState([]);
+  const [reflections, setReflections] = useState('');
+
+  // Mutation logic function that can change itself
+  const [mutationLogic, setMutationLogic] = useState(() => (level) => {
+    // base rule selection depending on chaos
+    const base = [
+      'Click when you see the image change',
+      'Score is controlled by chaos level',
+      'Quick! Click before the timer runs out!',
+      "Don't click - let it happen naturally",
+      'Match the button colour with your intuition',
+    ];
+    const complexity = Math.floor(level / 20);
+    const evolved = [
+      `Click ${complexity} times in rapid succession`,
+      `Wait exactly ${3 + complexity} seconds`,
+      `Score multiplier: x${1 + complexity}`,
+      'SYSTEM OVERRIDE: Rules are now self-generating',
+      `Chaos threshold reached: ${level}% - new behaviours unlocked`,
+    ];
+    const all = level > 40 ? [...base, ...evolved] : base;
+    return all[Math.floor(Math.random() * all.length)];
+  });
+
+  // references
+  const canvasRef = useRef(null);
+
+  // Logging helper
+  const logMutation = (event) => {
+    const entry = { time: new Date().toLocaleTimeString(), event, chaos };
+    setMutationLog((prev) => [entry, ...prev.slice(0, 9)]);
+    setPlayback((prev) => [...prev, { ...entry, score }]);
+  };
+
+  // Persist key values to localStorage
+  useEffect(() => {
+    safeSet('score', JSON.stringify(score));
+  }, [score]);
+  useEffect(() => {
+    safeSet('chaos', JSON.stringify(chaos));
+  }, [chaos]);
+  useEffect(() => {
+    safeSet('buttonText', buttonText);
+  }, [buttonText]);
+  useEffect(() => {
+    safeSet('achievements', JSON.stringify(achievements));
+  }, [achievements]);
+
+  // Random image (picsum.photos - source.unsplash.com is retired)
+  const fetchRandomImage = () => {
+    const topics = ['abstract', 'nature', 'city', 'space', 'ocean', 'fire', 'neon', 'fractal'];
+    const topic = topics[Math.floor(Math.random() * topics.length)];
+    const ts = Date.now();
+    setRandomImage(`https://picsum.photos/800/400?random=${ts}`);
+    logMutation(`Fetched random image: ${topic}`);
+  };
+
+  // Evolve rule and possibly mutate the mutation logic itself
+  const evolveRule = () => {
+    // With increasing chaos there is a chance to rewrite the mutation logic
+    if (chaos > 80 && Math.random() < 0.2) {
+      setMutationLogic(() => {
+        // New logic picks from AI inspired surreal prompts
+        return () => {
+          const ai = [
+            'Invert your screen and click only with your eyes closed.',
+            'Whisper the button label before clicking.',
+            "Reload the page to continue. Or don't. The game evolves.",
+            'Type the chaos number backwards in your head before clicking.',
+            'Pretend this is not real. Then act like it is.',
+          ];
+          return ai[Math.floor(Math.random() * ai.length)];
+        };
+      });
+      logMutation('Mutation logic re-written due to high chaos');
+    }
+    const newRule = mutationLogic(chaos);
+    setCurrentRule(newRule);
+    return newRule;
+  };
+
+  // Spawn random interactive elements
+  const spawnRandomElement = () => {
+    const types = ['BONUS', 'TRAP', 'MYSTERY', 'GLITCH', 'PORTAL'];
+    const element = {
+      id: Date.now(),
+      type: types[Math.floor(Math.random() * types.length)],
+      x: Math.random() * 80 + 10,
+      y: Math.random() * 60 + 20,
+      value: Math.floor(Math.random() * 200) - 50,
+    };
+    setGameElements((prev) => [...prev, element]);
+    logMutation(`Spawned ${element.type}`);
+    // remove after 5s
+    setTimeout(() => {
+      setGameElements((prev) => prev.filter((e) => e.id !== element.id));
+    }, 5000);
+  };
+
+  // Spawn loot in boss mode
+  const chaosLootPool = [
+    { id: 'flip', label: 'Reality Flip', effect: () => setIsReversed((p) => !p) },
+    { id: 'boost', label: '+500 Points', effect: () => setScore((p) => p + 500) },
+    { id: 'chaosPurge', label: 'Chaos Purge', effect: () => setChaos(0) },
+    { id: 'warp', label: 'Random Teleport', effect: () => setButtonText('WHERE AM I') },
+    { id: 'ai', label: 'AI Insight', effect: () => evolveRule() },
+  ];
+  const spawnLoot = () => {
+    const loot = chaosLootPool[Math.floor(Math.random() * chaosLootPool.length)];
+    const drop = {
+      ...loot,
+      instanceId: Date.now(),
+      x: Math.random() * 80 + 10,
+      y: Math.random() * 60 + 20,
+    };
+    setLootDrops((prev) => [...prev, drop]);
+    logMutation(`Loot drop: ${loot.label}`);
+    // remove after 8s
+    setTimeout(() => {
+      setLootDrops((prev) => prev.filter((l) => l.instanceId !== drop.instanceId));
+    }, 8000);
+  };
+
+  // Achievements conditions
+  const allAchievements = [
+    { id: 'score1000', label: 'Scored 1,000', condition: score >= 1000 },
+    { id: 'chaosMax', label: 'Reached MAX Chaos', condition: chaos === 100 },
+    { id: 'reverse4x', label: 'Reality Flipped 4x', condition: reverseCount >= 4 },
+    { id: 'clickMad', label: 'Clicked 50x', condition: clickCount >= 50 },
+    { id: 'glitchHunter', label: 'Caught 3 Glitches', condition: glitchCaptures >= 3 },
+  ];
+
+  // Evaluate achievements whenever major counters change
+  useEffect(() => {
+    const unlocked = allAchievements.filter(
+      (a) => a.condition && !achievements.includes(a.id)
+    );
+    if (unlocked.length > 0) {
+      setAchievements((prev) => [...prev, ...unlocked.map((a) => a.id)]);
+      unlocked.forEach((a) => logMutation(`🏆 Achievement: ${a.label}`));
+    }
+  }, [score, chaos, reverseCount, clickCount, glitchCaptures]);
+
+  // Canvas generative art responding to chaos and score
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    // fade previous drawings
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < chaos / 10; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 20, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${score % 360}, ${50 + chaos / 2}%, 50%, 0.3)`;
+      ctx.fill();
+    }
+  }, [chaos, score]);
+
+  // Timer and rule evolution
+  useEffect(() => {
+    fetchRandomImage();
+    const interval = setInterval(() => {
+      setTimer((prev) => {
+        if (bossMode) {
+          // in boss mode timer counts up
+          return prev + 1;
+        }
+        if (prev <= 0) {
+          const nextRule = evolveRule();
+          // change colour scheme randomly
+          const colours1 = ['purple', 'red', 'green', 'blue', 'pink', 'yellow'];
+          const colours2 = ['blue', 'pink', 'teal', 'purple', 'orange', 'indigo'];
+          setColorScheme(
+            `bg-gradient-to-br from-${colours1[Math.floor(Math.random() * colours1.length)]}-600 to-${
+              colours2[Math.floor(Math.random() * colours2.length)]
+            }-600`
+          );
+          // maybe fetch new image
+          if (Math.random() > 0.6) fetchRandomImage();
+          // spawn new element when chaos high
+          if (chaos > 50 && Math.random() > 0.7) spawnRandomElement();
+          // spawn loot in boss mode
+          if (bossMode && Math.random() > 0.5) spawnLoot();
+          logMutation('Rule evolved automatically');
+          return 7 + Math.floor(Math.random() * 6);
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [chaos, bossMode]);
+
+  // Boss mode trigger
+  useEffect(() => {
+    if (chaos === 100 && !bossMode) {
+      setBossMode(true);
+      logMutation('💀 Boss mode initiated');
+    }
+  }, [chaos, bossMode]);
+
+  // Save snapshot for time rewind
+  const saveSnapshot = () => {
+    setHistory((prev) => [...prev.slice(-9), { score, chaos, buttonText }]);
+  };
+
+  // Click handler
+  const handleClick = () => {
+    const chaosModifier = 1 + chaos / 100;
+    const change = Math.floor((Math.random() * 100 - 30) * chaosModifier);
+    saveSnapshot();
+    setScore((prev) => (isReversed ? prev - change : prev + change));
+    setChaos((prev) => Math.min(prev + 10, 100));
+    setClickCount((prev) => prev + 1);
+    logMutation(`Clicked! Score changed by ${change}`);
+    // Chance to reverse reality
+    if (Math.random() > 0.7) {
+      setIsReversed((prev) => !prev);
+      setReverseCount((prev) => prev + 1);
+      logMutation('Reality reversed');
+    }
+    // mutate button text at high chaos
+    if (chaos > 40 && Math.random() > 0.8) {
+      const labels = ['HACK', 'GLITCH', 'ERROR', 'BREACH', '???', '!!!'];
+      setButtonText(labels[Math.floor(Math.random() * labels.length)]);
+    }
+    // time rewind chance at high chaos
+    if (chaos >= 75 && Math.random() < 0.1 && history.length > 0) {
+      const snap = history[Math.floor(Math.random() * history.length)];
+      setScore(snap.score);
+      setChaos(snap.chaos);
+      setButtonText(snap.buttonText);
+      logMutation(`⏮️ Time rewound to chaos ${snap.chaos}%`);
+      return;
+    }
+    // remove part of UI when extremely chaotic
+    if (chaos > 90 && Math.random() < 0.1) {
+      // hide the rule display by clearing the rule
+      setCurrentRule('...');
+      logMutation('The rule vanished into the void');
+    }
+  };
+
+  // Handle interactive element capture
+  const handleElementClick = (element) => {
+    setScore((prev) => prev + element.value);
+    setGameElements((prev) => prev.filter((e) => e.id !== element.id));
+    logMutation(`Captured ${element.type} for ${element.value}`);
+    // track glitch captures
+    if (element.type === 'GLITCH') {
+      setGlitchCaptures((prev) => prev + 1);
+    }
+  };
+
+  // Handle loot click
+  const handleLootClick = (loot) => {
+    loot.effect();
+    setLootDrops((prev) => prev.filter((l) => l.instanceId !== loot.instanceId));
+    logMutation(`Collected loot: ${loot.label}`);
+  };
+
+  // Chaos tiers for UI
+  const chaosTiers = [
+    { threshold: 0, title: 'Stable Reality', color: 'text-green-300' },
+    { threshold: 30, title: 'Quantum Ripple', color: 'text-blue-400' },
+    { threshold: 60, title: 'Entropy Surge', color: 'text-yellow-400' },
+    { threshold: 90, title: 'Reality Collapse', color: 'text-red-500 animate-pulse' },
+    { threshold: 100, title: '???', color: 'text-fuchsia-600 animate-spin' },
+  ];
+  const currentTier = [...chaosTiers].reverse().find((t) => chaos >= t.threshold);
+
+  // Reflection update: summarise behaviour
+  useEffect(() => {
+    if (clickCount === 0) return;
+    const avgChaosPerClick = chaos / clickCount;
+    const tone = avgChaosPerClick > 15 ? 'volatile' : 'measured';
+    setReflections(
+      `You clicked ${clickCount} times. Average chaos per click: ${avgChaosPerClick.toFixed(
+        1
+      )}%. Your style is ${tone}.`
+    );
+  }, [clickCount, chaos]);
+
+  return (
+    <div
+      className={`min-h-screen ${colorScheme} p-8 text-white transition-all duration-500 relative overflow-hidden ${
+        chaos > 80 ? 'glitch' : ''
+      } ${bossMode ? 'boss-mode' : ''}`}
+    >
+      <canvas
+        ref={canvasRef}
+        width={1200}
+        height={800}
+        className="absolute inset-0 opacity-30 pointer-events-none"
+      />
+      <div className="max-w-6xl mx-auto relative z-10">
+        <div className="text-center mb-8">
+          <h1 className="text-6xl font-black mb-2 animate-pulse">TRULY UNRULY</h1>
+          <p className="text-xl opacity-90">Self-Modifying Chaos Engine</p>
+        </div>
+        {/* Stats cards */}
+        <div className="grid grid-cols-3 gap-4 mb-4">
+          <div className="bg-white bg-opacity-20 backdrop-blur-lg rounded-2xl p-6 text-center">
+            <div className="text-3xl font-bold">{score}</div>
+            <div className="text-sm opacity-75">Score</div>
+          </div>
+          <div className="bg-white bg-opacity-20 backdrop-blur-lg rounded-2xl p-6 text-center">
+            <div className="text-3xl font-bold">{chaos}%</div>
+            <div className="text-sm opacity-75">Chaos</div>
+            {currentTier && (
+              <div className={`mt-2 font-bold text-xl ${currentTier.color}`}>Tier: {currentTier.title}</div>
+            )}
+          </div>
+          <div className="bg-white bg-opacity-20 backdrop-blur-lg rounded-2xl p-6 text-center">
+            <div className="text-3xl font-bold">{timer}s</div>
+            <div className="text-sm opacity-75">Timer</div>
+          </div>
+        </div>
+        {/* Random image */}
+        {randomImage && (
+          <div className="mb-4 rounded-2xl overflow-hidden shadow-2xl">
+            <img src={randomImage} alt="Random chaos" className="w-full h-64 object-cover" onError={fetchRandomImage} />
+          </div>
+        )}
+        {/* Rule display */}
+        <div className="bg-white bg-opacity-20 backdrop-blur-lg rounded-2xl p-6 mb-4">
+          <h2 className="text-2xl font-bold mb-2">Evolved Rule:</h2>
+          <p className="text-3xl font-bold text-center py-4">{currentRule}</p>
+          {isReversed && (
+            <p className="text-xl text-center text-yellow-300 font-bold animate-bounce">⚠️ REALITY REVERSED ⚠️</p>
+          )}
+          {bossMode && (
+            <p className="text-center text-red-400 font-mono mt-2 animate-pulse">
+              "You have reached the final layer. But the game was never about points. It was about who dares to
+              click when everything breaks."
+            </p>
+          )}
+        </div>
+        {/* Floating interactive elements */}
+        <div className="relative mb-4">
+          {gameElements.map((element) => (
+            <button
+              key={element.id}
+              onClick={() => handleElementClick(element)}
+              className="absolute bg-white bg-opacity-30 backdrop-blur px-3 py-2 rounded-lg font-bold hover:scale-110 transition-transform"
+              style={{ left: `${element.x}%`, top: `${element.y}%` }}
+            >
+              {element.type}
+              <br />
+              <span className={element.value > 0 ? 'text-green-300' : 'text-red-300'}>
+                {element.value > 0 ? '+' : ''}
+                {element.value}
+              </span>
+            </button>
+          ))}
+          {/* Loot drops */}
+          {lootDrops.map((loot) => (
+            <button
+              key={loot.instanceId}
+              onClick={() => handleLootClick(loot)}
+              className="absolute bg-yellow-400 text-black font-bold px-3 py-1 rounded-full shadow-lg animate-bounce"
+              style={{ left: `${loot.x}%`, top: `${loot.y}%` }}
+            >
+              {loot.label}
+            </button>
+          ))}
+        </div>
+        {/* Main button */}
+        <div className="flex justify-center mb-4">
+          {bossMode ? (
+            <button
+              onClick={handleClick}
+              className="boss-button bg-red-600 text-white px-10 py-6 rounded-full text-2xl font-black shadow-2xl hover:scale-110 active:scale-95"
+              style={{ filter: `hue-rotate(${score % 360}deg) saturate(2)` }}
+            >
+              STOP ME
+            </button>
+          ) : (
+            <button
+              onClick={handleClick}
+              className="bg-white text-purple-600 px-16 py-8 rounded-full text-4xl font-black hover:scale-110 active:scale-95 transition-all shadow-2xl hover:shadow-purple-500/50"
+              style={{ transform: `rotate(${chaos / 5}deg)`, filter: `hue-rotate(${score % 360}deg)` }}
+            >
+              {buttonText}
+            </button>
+          )}
+        </div>
+        {/* Reflection and logs */}
+        {reflections && (
+          <div className="mb-4 bg-white bg-opacity-10 backdrop-blur-lg rounded-2xl p-4 text-center text-sm font-mono opacity-80">
+            {reflections}
+          </div>
+        )}
+        <div className="bg-white bg-opacity-10 backdrop-blur-lg rounded-2xl p-4 mb-4">
+          <h3 className="text-xl font-bold mb-2">Mutation Log</h3>
+          <div className="space-y-1 text-sm font-mono" style={{ maxHeight: '140px', overflowY: 'auto' }}>
+            {mutationLog.map((log, i) => (
+              <div key={i} className="opacity-75">
+                [{log.time}] {log.event} (Chaos: {log.chaos}%)
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Achievements */}
+        <div className="bg-white bg-opacity-10 backdrop-blur-lg rounded-2xl p-4 mb-4">
+          <h3 className="text-xl font-bold mb-2">Achievements</h3>
+          <ul className="flex flex-wrap gap-2 text-sm font-mono">
+            {achievements.length === 0 && <li className="opacity-50">None... yet</li>}
+            {achievements.map((id, i) => {
+              const ach = allAchievements.find((a) => a.id === id);
+              return (
+                <li key={i} className="px-3 py-1 rounded bg-white bg-opacity-20 text-green-300">
+                  {ach ? ach.label : id}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {/* ChaosCam playback viewer */}
+        <div className="bg-white bg-opacity-10 backdrop-blur-lg rounded-2xl p-4 mb-4">
+          <h3 className="text-xl font-bold mb-2">ChaosCam Playback</h3>
+          <div className="text-sm font-mono max-h-32 overflow-y-auto space-y-1">
+            {playback.map((log, i) => (
+              <div key={i}>
+                [{log.time}] {log.event} — Score: {log.score} / Chaos: {log.chaos}%
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Shareable replay URL */}
+        <div className="text-center mb-6">
+          <button
+            onClick={() => {
+              const url = new URL(window.location.href);
+              url.searchParams.set('s', score);
+              url.searchParams.set('c', chaos);
+              url.searchParams.set('bt', buttonText);
+              navigator.clipboard.writeText(url.toString());
+              logMutation('🔗 Chaos URL copied');
+            }}
+            className="bg-white text-black px-4 py-2 rounded-lg shadow hover:bg-gray-100 text-sm font-mono"
+          >
+            Copy Replay URL
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}</script>
+<script>
+try {
+  if (typeof React === "undefined") throw new Error("React failed to load from CDN.");
+  if (typeof ReactDOM === "undefined") throw new Error("ReactDOM failed to load from CDN.");
+  if (typeof Babel === "undefined") throw new Error("Babel failed to load from CDN.");
+  var src = document.getElementById("user-code").textContent;
+  var out;
+  try { out = Babel.transform(src, {presets: [["react", {runtime: "classic"}]]}).code; }
+  catch (te) { throw new Error("Babel transform failed: " + te.message); }
+  var fn = new Function("React", "ReactDOM", out + "\nReactDOM.createRoot(document.getElementById(\"root\")).render(React.createElement(TrulyUnrulyGame));");
+  fn(React, ReactDOM);
+} catch (e) {
+  var el = document.getElementById("err");
+  el.style.display = "block";
+  el.textContent = "Error: " + e.message;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS Apps</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/manifest.json">
+<style>
+body{margin:0;background:#0a0e27;color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;padding:24px}
+h1{color:#00ff87;margin:0;font-size:28px} p.sub{color:#60efff;opacity:.8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:24px}
+.card{display:block;text-decoration:none;color:#fff;border:1px solid rgba(96,239,255,.3);border-radius:12px;padding:20px;background:#0c1230}
+.card:hover{border-color:#00ff87}
+.card h2{margin:0 0 8px;color:#00ff87;font-size:18px}
+.card p{margin:0;color:#c0cfff;font-size:13px;line-height:1.5}
+.card span{display:inline-block;margin-top:12px;color:#ffcc00;font-size:12px}
+footer{margin-top:32px;color:#4a5a8a;font-size:12px}
+</style>
+</head>
+<body>
+<h1>NEXUS APPS</h1>
+<p class="sub">Five tools, proven on the phone in the NEXUS Playground. Tap one to open it live.</p>
+<div class="grid">
+<a class="card" href="data-stream.html"><h2>NEXUS Cognitive</h2><p>Portfolio AI — pitch, battle and architect, running on-device in local mode. No cloud call.</p><span>Open &rarr;</span></a>
+<a class="card" href="truly-unruly.html"><h2>Truly Unruly</h2><p>Self-evolving chaos game. Score, chaos, mutation log, boss mode.</p><span>Open &rarr;</span></a>
+<a class="card" href="artwork.html"><h2>NEXUS Artwork</h2><p>Artwork inventory, listings, gallery and dashboard. Starts empty — add a piece to try it.</p><span>Open &rarr;</span></a>
+<a class="card" href="latency-simulator.html"><h2>Latency Cascade Simulator</h2><p>Field operations lateness impact visualizer — cascade, routes, timeline.</p><span>Open &rarr;</span></a>
+<a class="card" href="architect.html"><h2>NEXUS Architect</h2><p>Real-time systems design and visualization. Click nodes to select and drag.</p><span>Open &rarr;</span></a>
+</div>
+<footer>Built from the cleaned Playground files. React 18.3.1 + Babel 7 from CDN, so these pages need internet.</footer>
+</body>
+</html>

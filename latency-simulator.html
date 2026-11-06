@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latency Cascade Simulator | NEXUS Apps</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="icons/manifest.json">
+<style>body{margin:0;background:#030508;color:#fff;font-family:monospace} #root{min-height:100vh} #err{display:none;padding:12px;color:#ff0080;font:12px monospace;white-space:pre-wrap}</style>
+
+<script>window.addEventListener("error", function(e){ var m=e.message||"Script error."; var el=document.getElementById("err"); if(el){ el.style.display="block"; el.textContent="Error: "+m; } });</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+<div id="err"></div>
+<script type="text/plain" id="user-code">const {useState, useEffect, useRef, useMemo, useCallback} = React;
+
+const LatencyCascadeSimulator = () => {
+const canvasRef = useRef(null);
+const containerRef = useRef(null);
+const [lateness, setLateness] = useState(15);
+const [teamSize, setTeamSize] = useState(8);
+const [jobValue, setJobValue] = useState(350);
+const [mode, setMode] = useState('cascade'); // cascade, optimization, timeline
+const [isPlaying, setIsPlaying] = useState(true);
+const [metrics, setMetrics] = useState({});
+const animationRef = useRef(0);
+
+// Core calculations
+const calculateImpact = () => {
+// Direct cost of lateness
+const directCost = (lateness / 60) * (jobValue / 2); // Tech's hourly wage proxy
+
+// Cascade effect (other team members waiting, inefficiency)
+const cascadeMultiplier = 1 + (teamSize * 0.12) * (lateness / 30);
+const totalCascadeCost = directCost * cascadeMultiplier;
+
+// Lost scheduling (missed jobs, overtime)
+const missedJobs = Math.ceil((lateness / 60) * (teamSize / 2));
+const lostRevenue = missedJobs * jobValue * 0.7;
+
+// Route optimization loss
+const routeInefficiency = (lateness / 120) * (lostRevenue * 0.3);
+
+// Monthly impact (assuming pattern continues)
+const workdaysPerMonth = 22;
+const monthlyImpact = (totalCascadeCost + lostRevenue + routeInefficiency) * workdaysPerMonth;
+
+// Yearly projection
+const yearlyImpact = monthlyImpact * 12;
+
+return {
+  direct: Math.round(directCost),
+  cascade: Math.round(totalCascadeCost),
+  missed: missedJobs,
+  lostRevenue: Math.round(lostRevenue),
+  route: Math.round(routeInefficiency),
+  monthly: Math.round(monthlyImpact),
+  yearly: Math.round(yearlyImpact),
+  efficiency: Math.max(20, 100 - (lateness * 2) - (teamSize * 3)),
+};
+
+};
+
+const metrics_data = calculateImpact();
+
+// Canvas animation
+useEffect(() => {
+const canvas = canvasRef.current;
+if (!canvas) return;
+
+const ctx = canvas.getContext('2d');
+const rect = containerRef.current?.getBoundingClientRect();
+
+if (rect) {
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+}
+
+const nodes = [];
+const nodeCount = 12;
+const time = animationRef.current * 0.016; // delta time
+
+// Generate nodes based on mode
+if (mode === 'cascade') {
+  // Root node (late technician)
+  nodes.push({
+    x: canvas.width * 0.5,
+    y: canvas.height * 0.1,
+    radius: 8,
+    value: lateness,
+    color: '#ff0080',
+    type: 'root',
+    label: 'Late Tech',
+  });
+
+  // Cascade nodes spreading outward
+  for (let i = 0; i < nodeCount; i++) {
+    const angle = (i / nodeCount) * Math.PI * 2 + time * 0.5;
+    const distance = 80 + Math.sin(time + i) * 30;
+    const pulse = Math.sin(time * 2 + i) * 0.5 + 0.5;
+    
+    nodes.push({
+      x: canvas.width * 0.5 + Math.cos(angle) * distance,
+      y: canvas.height * 0.5 + Math.sin(angle) * distance,
+      radius: 5 + pulse * 2,
+      value: Math.round(metrics_data.cascade / nodeCount),
+      color: `hsl(${150 + i * 30}, 100%, ${50 + pulse * 20}%)`,
+      type: 'cascade',
+      intensity: pulse,
+    });
+  }
+} else if (mode === 'optimization') {
+  // Optimal route
+  const routePoints = 6;
+  for (let i = 0; i < routePoints; i++) {
+    const progress = i / (routePoints - 1);
+    const xWave = Math.sin(progress * Math.PI + time) * 20;
+    
+    nodes.push({
+      x: canvas.width * (0.15 + progress * 0.7) + xWave,
+      y: canvas.height * (0.3 + Math.sin(progress * Math.PI) * 0.3),
+      radius: 6,
+      value: jobValue,
+      color: i % 2 === 0 ? '#00ff87' : '#60efff',
+      type: 'route',
+      index: i,
+    });
+  }
+} else if (mode === 'timeline') {
+  // Timeline of impact
+  const hours = 12;
+  for (let i = 0; i < hours; i++) {
+    const x = (canvas.width * 0.8 / hours) * i + canvas.width * 0.1;
+    const costAtHour = metrics_data.cascade * (1 + i * 0.15);
+    const heightRatio = Math.min(costAtHour / (metrics_data.cascade * 3), 1);
+    
+    nodes.push({
+      x: x,
+      y: canvas.height * 0.8 - heightRatio * canvas.height * 0.5,
+      radius: 4,
+      value: Math.round(costAtHour),
+      color: `hsl(${i * 20}, 100%, ${50 + Math.sin(time + i) * 20}%)`,
+      type: 'timeline',
+      hour: i,
+    });
+  }
+}
+
+// Clear and draw
+ctx.fillStyle = 'rgba(5, 5, 15, 0.1)';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+// Draw connections
+ctx.strokeStyle = 'rgba(96, 239, 255, 0.15)';
+ctx.lineWidth = 1;
+
+if (mode === 'cascade' && nodes.length > 1) {
+  const root = nodes[0];
+  for (let i = 1; i < nodes.length; i++) {
+    const node = nodes[i];
+    const intensity = node.intensity || 0.5;
+    ctx.globalAlpha = 0.1 + intensity * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(root.x, root.y);
+    ctx.lineTo(node.x, node.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Draw nodes with glow
+nodes.forEach(node => {
+  // Glow
+  ctx.shadowColor = node.color;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = node.color;
+  ctx.beginPath();
+  ctx.arc(node.x, node.y, node.radius + 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Core
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#050f0f';
+  ctx.beginPath();
+  ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Value text (for timeline mode)
+  if (mode === 'timeline' && node.hour % 3 === 0) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.font = 'bold 10px "Courier New"';
+    ctx.textAlign = 'center';
+    ctx.fillText(`$${node.value}`, node.x, node.y - 15);
+  }
+});
+
+animationRef.current++;
+
+if (isPlaying) {
+  requestAnimationFrame(() => {});
+}
+
+}, [lateness, teamSize, jobValue, mode, isPlaying, metrics_data]);
+
+// Trigger animation
+useEffect(() => {
+if (!isPlaying) return;
+const interval = setInterval(() => {
+animationRef.current++;
+}, 16);
+return () => clearInterval(interval);
+}, [isPlaying]);
+
+return (
+<div className="cascade-container">
+<style>{`
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+}
+
+    .cascade-container {
+      background: linear-gradient(135deg, #050f0f 0%, #0a1a2e 100%);
+      color: #fff;
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cascade-container::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 50%, rgba(0, 255, 135, 0.03) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255, 0, 128, 0.03) 0%, transparent 50%);
+      pointer-events: none;
+    }
+
+    .header {
+      padding: 24px;
+      border-bottom: 2px solid rgba(96, 239, 255, 0.2);
+      position: relative;
+      z-index: 2;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #00ff87, #60efff, #ff0080);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      flex: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .canvas-section {
+      background: rgba(10, 26, 46, 0.6);
+      border: 2px solid rgba(96, 239, 255, 0.2);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      min-height: 300px;
+    }
+
+    .controls-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .control-group {
+      background: rgba(10, 26, 46, 0.6);
+      border: 2px solid rgba(96, 239, 255, 0.2);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #60efff;
+      margin-bottom: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      background: linear-gradient(90deg, #ff0080, #ffcc00, #00ff87);
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      background: #fff;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(96, 239, 255, 0.8);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      background: #fff;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(96, 239, 255, 0.8);
+    }
+
+    .value-display {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffcc00;
+      margin-top: 8px;
+    }
+
+    .mode-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      padding: 10px;
+      background: rgba(96, 239, 255, 0.1);
+      border: 2px solid rgba(96, 239, 255, 0.3);
+      color: #60efff;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.3s ease;
+    }
+
+    .mode-btn.active {
+      background: #60efff;
+      color: #050f0f;
+      box-shadow: 0 0 20px rgba(96, 239, 255, 0.6);
+      border-color: #00ff87;
+    }
+
+    .mode-btn:hover {
+      border-color: #00ff87;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: rgba(0, 255, 135, 0.05);
+      border-left: 3px solid #00ff87;
+      padding: 12px;
+      border-radius: 4px;
+    }
+
+    .metric-card.danger {
+      background: rgba(255, 0, 128, 0.05);
+      border-left-color: #ff0080;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 16px;
+      font-weight: bold;
+      color: #00ff87;
+    }
+
+    .metric-card.danger .metric-value {
+      color: #ff0080;
+    }
+
+    .footer {
+      padding: 16px 24px;
+      background: rgba(10, 26, 46, 0.6);
+      border-top: 2px solid rgba(96, 239, 255, 0.2);
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 16px;
+    }
+
+    .footer-stat {
+      text-align: center;
+    }
+
+    .footer-stat-label {
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.5);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .footer-stat-value {
+      font-size: 18px;
+      font-weight: bold;
+      background: linear-gradient(90deg, #00ff87, #60efff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .play-button {
+      padding: 12px 24px;
+      background: linear-gradient(90deg, #00ff87, #60efff);
+      border: none;
+      color: #050f0f;
+      font-weight: bold;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.3s ease;
+    }
+
+    .play-button:hover {
+      box-shadow: 0 0 20px rgba(96, 239, 255, 0.6);
+      transform: scale(1.05);
+    }
+
+    @media (max-width: 768px) {
+      .main-content {
+        grid-template-columns: 1fr;
+      }
+
+      .mode-buttons {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .header h1 {
+        font-size: 20px;
+      }
+
+      .cascade-container {
+        font-size: 14px;
+      }
+    }
+  `}</style>
+
+  <div className="header">
+    <h1>⚡ LATENCY CASCADE SIMULATOR</h1>
+    <p>Field Operations Impact Visualizer</p>
+  </div>
+
+  <div className="main-content">
+    <div className="canvas-section" ref={containerRef}>
+      <canvas ref={canvasRef} />
+    </div>
+
+    <div className="controls-section">
+      <div style={{ display: 'flex', gap: '8px' }} className="mode-buttons">
+        <button 
+          className={`mode-btn ${mode === 'cascade' ? 'active' : ''}`}
+          onClick={() => setMode('cascade')}
+        >
+          Cascade
+        </button>
+        <button 
+          className={`mode-btn ${mode === 'optimization' ? 'active' : ''}`}
+          onClick={() => setMode('optimization')}
+        >
+          Routes
+        </button>
+        <button 
+          className={`mode-btn ${mode === 'timeline' ? 'active' : ''}`}
+          onClick={() => setMode('timeline')}
+        >
+          Timeline
+        </button>
+      </div>
+
+      <div className="control-group">
+        <label>Lateness (minutes)</label>
+        <input 
+          type="range" 
+          min="0" 
+          max="60" 
+          value={lateness}
+          onChange={(e) => setLateness(Number(e.target.value))}
+        />
+        <div className="value-display">{lateness} min</div>
+      </div>
+
+      <div className="control-group">
+        <label>Team Size</label>
+        <input 
+          type="range" 
+          min="2" 
+          max="20" 
+          value={teamSize}
+          onChange={(e) => setTeamSize(Number(e.target.value))}
+        />
+        <div className="value-display">{teamSize} techs</div>
+      </div>
+
+      <div className="control-group">
+        <label>Avg Job Value</label>
+        <input 
+          type="range" 
+          min="100" 
+          max="800" 
+          step="50"
+          value={jobValue}
+          onChange={(e) => setJobValue(Number(e.target.value))}
+        />
+        <div className="value-display">${jobValue}</div>
+      </div>
+
+      <div className="metrics-grid">
+        <div className="metric-card">
+          <div className="metric-label">Direct Cost</div>
+          <div className="metric-value">${metrics_data.direct}</div>
+        </div>
+        <div className="metric-card danger">
+          <div className="metric-label">Cascade Cost</div>
+          <div className="metric-value">${metrics_data.cascade}</div>
+        </div>
+        <div className="metric-card danger">
+          <div className="metric-label">Missed Jobs</div>
+          <div className="metric-value">{metrics_data.missed}</div>
+        </div>
+        <div className="metric-card">
+          <div className="metric-label">Efficiency %</div>
+          <div className="metric-value">{metrics_data.efficiency}%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div className="footer">
+    <div className="footer-stat">
+      <div className="footer-stat-label">Daily Impact</div>
+      <div className="footer-stat-value">${Math.round(metrics_data.cascade + metrics_data.lostRevenue)}</div>
+    </div>
+    <div className="footer-stat">
+      <div className="footer-stat-label">Monthly Impact</div>
+      <div className="footer-stat-value">${metrics_data.monthly}</div>
+    </div>
+    <div className="footer-stat">
+      <div className="footer-stat-label">Yearly Projection</div>
+      <div className="footer-stat-value">${metrics_data.yearly}</div>
+    </div>
+    <div className="footer-stat">
+      <div style={{ marginTop: '8px' }}>
+        <button className="play-button" onClick={() => setIsPlaying(!isPlaying)}>
+          {isPlaying ? '⏸ Pause' : '▶ Play'}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+);
+};
+
+</script>
+<script>
+try {
+  if (typeof React === "undefined") throw new Error("React failed to load from CDN.");
+  if (typeof ReactDOM === "undefined") throw new Error("ReactDOM failed to load from CDN.");
+  if (typeof Babel === "undefined") throw new Error("Babel failed to load from CDN.");
+  var src = document.getElementById("user-code").textContent;
+  var out;
+  try { out = Babel.transform(src, {presets: [["react", {runtime: "classic"}]]}).code; }
+  catch (te) { throw new Error("Babel transform failed: " + te.message); }
+  var fn = new Function("React", "ReactDOM", out + "\nReactDOM.createRoot(document.getElementById(\"root\")).render(React.createElement(LatencyCascadeSimulator));");
+  fn(React, ReactDOM);
+} catch (e) {
+  var el = document.getElementById("err");
+  el.style.display = "block";
+  el.textContent = "Error: " + e.message;
+}
+</script>
+</body>
+</html>
