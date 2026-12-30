@@ -19,18 +19,24 @@ h1{color:#00ff87;margin:0;font-size:28px} p.sub{color:#60efff;opacity:.8}
 .card p{margin:0;color:#c0cfff;font-size:13px;line-height:1.5}
 .card span{display:inline-block;margin-top:12px;color:#ffcc00;font-size:12px}
 footer{margin-top:32px;color:#4a5a8a;font-size:12px}
+#egg-dot{background:none;border:0;color:#00ff87;cursor:pointer;font:inherit;padding:0 2px}
+#egg-msg{display:none;color:#ffcc00}
+footer small{font-size:10px;opacity:.75}
 </style>
 </head>
 <body>
 <h1>NEXUS APPS</h1>
 <p class="sub">Five tools, proven on the phone in the NEXUS Playground. Tap one to open it live.</p>
 <div class="grid">
-<a class="card" href="data-stream.html"><h2>NEXUS Cognitive</h2><p>Portfolio AI — pitch, battle and architect, running on-device in local mode. No cloud call.</p><span>Open &rarr;</span></a>
-<a class="card" href="truly-unruly.html"><h2>Truly Unruly</h2><p>Self-evolving chaos game. Score, chaos, mutation log, boss mode.</p><span>Open &rarr;</span></a>
-<a class="card" href="artwork.html"><h2>NEXUS Artwork</h2><p>Artwork inventory, listings, gallery and dashboard. Starts empty — add a piece to try it.</p><span>Open &rarr;</span></a>
-<a class="card" href="latency-simulator.html"><h2>Latency Cascade Simulator</h2><p>Field operations lateness impact visualizer — cascade, routes, timeline.</p><span>Open &rarr;</span></a>
-<a class="card" href="architect.html"><h2>NEXUS Architect</h2><p>Real-time systems design and visualization. Click nodes to select and drag.</p><span>Open &rarr;</span></a>
+<a class='card' href='/data-stream'><h2>NEXUS Cognitive</h2><p>Portfolio AI — pitch, battle and architect, running on-device in local mode. No cloud call.</p><span>Open &rarr;</span></a>
+<a class='card' href='/truly-unruly'><h2>Truly Unruly</h2><p>Self-evolving chaos game. Score, chaos, mutation log, boss mode.</p><span>Open &rarr;</span></a>
+<a class='card' href='/artwork'><h2>NEXUS Artwork</h2><p>Artwork inventory, listings, gallery and dashboard. Starts empty — add a piece to try it.</p><span>Open &rarr;</span></a>
+<a class='card' href='/latency-simulator'><h2>Latency Cascade Simulator</h2><p>Field operations lateness impact visualizer — cascade, routes, timeline.</p><span>Open &rarr;</span></a>
+<a class='card' href='/architect'><h2>NEXUS Architect</h2><p>Real-time systems design and visualization. Click nodes to select and drag.</p><span>Open &rarr;</span></a>
 </div>
-<footer>Built from the cleaned Playground files. React 18.3.1 + Babel 7 from CDN, so these pages need internet.</footer>
+<footer>Built from the cleaned Playground files. React 18.3.1 + Babel 7 from CDN, so these pages need internet.<button id="egg-dot" type="button" aria-label="tiny green dot" title="psst">&bull;</button> <span id="egg-msg">DoubleA was here. AntMan checked it twice. Not perfect, just real.</span><br><small>Fine print: that tiny green dot is the Easter egg &mdash; tap it three times and the crew signs the wall. No tracking, no prize, just proof a human (and his ants) built this.</small></footer>
+<script>
+(function(){var n=0;var d=document.getElementById('egg-dot');var m=document.getElementById('egg-msg');if(!d||!m)return;d.addEventListener('click',function(){n++;if(n>=3){m.style.display='inline';d.textContent='\u2022\u2022\u2022';}});})();
+</script>
 </body>
 </html>
